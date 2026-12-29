@@ -26,11 +26,13 @@ and old API keys no longer work. This custom integration uses the new
 | Open alerts + **Problem** binary sensor | Open SolarEdge alerts (type, component, error codes as attributes) | every 3 h |
 | CO₂ avoided | Lifetime CO₂ avoided (kg), equivalent EV km as attribute | daily |
 | Optimizers | Number of optimizers, inverter model and firmware as attributes | daily |
+| API credits remaining | Credits left this month; used, allocated and renewal date as attributes | hourly, costs no credits |
 | Site status, last SolarEdge update | Diagnostic | daily / with every update |
 
 The device page also shows the inverter model and firmware version.
 ¹ Only on sites with a SolarEdge meter. ² Only on sites with a SolarEdge battery.
 Sensors without data are not created, so a site without a meter or battery gets no empty entities.
+Removed or replaced inverters and optimizers are not counted.
 
 All energy sensors use `total_increasing`, so they work in the Energy dashboard.
 
@@ -43,8 +45,9 @@ All energy sensors use `total_increasing`, so they work in the Energy dashboard.
 ### API credits
 
 The free SolarEdge tier gives about **2,000 API calls per month** and 10 per minute.
-This integration uses about **56 calls per day (~1,700 per month)**. It backs off for
-30 minutes after an error and keeps showing the last known values.
+This integration uses about **56 calls per day (~1,700 per month)**. The *API credits
+remaining* sensor shows how many are left. The integration backs off for 30 minutes after
+an error and keeps showing the last known values.
 
 > Tip: for live power (watts, every few seconds) use the local
 > [SolarEdge Modbus](https://github.com/WillCodeForCats/solaredge-modbus-multi) integration
@@ -53,9 +56,13 @@ This integration uses about **56 calls per day (~1,700 per month)**. It backs of
 ## Requirements
 
 - Home Assistant **2025.3** or newer (2026.3+ shows the SolarEdge logo).
-- Home Assistant must be reachable over **https** on its external URL, for example through
-  Home Assistant Cloud (Nabu Casa) or your own reverse proxy. SolarEdge only redirects to
-  https addresses (or `localhost`).
+- Home Assistant must have an **https** address that **your browser** can open during setup.
+  It does **not** have to be reachable from the internet: SolarEdge sends your browser back
+  to that address and never connects to Home Assistant itself. An internal https address,
+  Home Assistant Cloud (Nabu Casa) or your own reverse proxy all work. If you have set an
+  external URL in Home Assistant, the integration uses that one, otherwise the internal URL.
+  Not tested: whether the SolarEdge console accepts every internal address, such as a
+  `.local` name or an IP address, as a redirect URL.
 - The account that owns the SolarEdge site (the one you use in the mySolarEdge app or
   the monitoring portal).
 
@@ -117,12 +124,12 @@ In the developer console, click **Create Application** and go through the three 
 | Access type | **Site Access** (Fleet Access is for installers) |
 | Scopes | Tick both **SITE_DATA** and **DEVICE_DATA** |
 | Application Logo | Optional, you can skip it |
-| Allowed Origin URL(s) | Optional. Leave empty, or enter your Home Assistant external URL, e.g. `https://ha.example.com` |
+| Allowed Origin URL(s) | Optional. Leave empty, or enter your Home Assistant https address, e.g. `https://ha.example.com` |
 | Allowed Redirect URL(s) | **Label:** `Home Assistant`<br>**URL:** `https://<your-home-assistant-address>/api/solaredge_cloud/callback`<br>Keep this row selected as **Default**. |
 | Allowed Returned URL(s) | Leave empty |
 
-The redirect URL must match **exactly**: your external https address, with no port
-(unless your external URL has one) and no slash at the end. For example:
+The redirect URL must match **exactly**: your https address, with no port
+(unless your address has one) and no slash at the end. For example:
 `https://ha.example.com/api/solaredge_cloud/callback`, or with Home Assistant Cloud
 `https://abcdef123456.ui.nabu.casa/api/solaredge_cloud/callback`. If you're not sure,
 start step 2 below first: the setup form shows the exact URL to copy.
@@ -152,8 +159,8 @@ or in the mySolarEdge app (a number such as `1234567`).
    screen.
 4. The window says *Done* and closes. The integration is set up.
 
-The consent is valid for 24 months. The integration renews its tokens automatically,
-but SolarEdge expires them after **14 days without use**. If Home Assistant was off for
+The consent has no end date. The integration renews its tokens automatically, but
+SolarEdge expires them after **14 days without use**. If Home Assistant was off for
 that long, or SolarEdge revokes the access, Home Assistant asks you to re-authenticate
 and you go through step 3 again.
 

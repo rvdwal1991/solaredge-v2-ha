@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "SolarEdge Cloud (API v2)",
-        "description": "Maak op [developer.solaredge.com]({developer_portal_url}) een **Site Access**-applicatie aan met de scopes SITE_DATA en DEVICE_DATA, en registreer precies deze redirect-URL:\n\n`{redirect_uri}`\n\nHome Assistant moet op dat adres via https bereikbaar zijn (bijvoorbeeld via Home Assistant Cloud of een reverse proxy). Na het versturen opent SolarEdge een venster: log in met het account van de site-eigenaar en geef toestemming.",
+        "description": "Maak op [developer.solaredge.com]({developer_portal_url}) een **Site Access**-applicatie aan met de scopes SITE_DATA en DEVICE_DATA, en registreer precies deze redirect-URL:\n\n`{redirect_uri}`\n\nJe browser moet dat adres tijdens het koppelen via https kunnen openen. Het hoeft niet vanaf internet bereikbaar te zijn. Na het versturen opent SolarEdge een venster: log in met het account van de site-eigenaar en geef toestemming.",
         "data": {
           "site_id": "Site-ID",
           "client_id": "Client ID",
@@ -60,6 +60,9 @@
       },
       "co2_avoided": {
         "name": "Vermeden CO₂"
+      },
+      "credits_remaining": {
+        "name": "Resterend API-tegoed"
       },
       "optimizer_count": {
         "name": "Optimizers"

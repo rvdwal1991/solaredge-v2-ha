@@ -14,7 +14,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfMass
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -29,7 +29,7 @@ from .coordinator import SolarEdgeCloudCoordinator
 class SolarEdgeSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any]], Any]
     attr_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None
-    # Only created when the site reports a value (needs a SolarEdge meter or battery).
+    # Only created once SolarEdge reports a value (e.g. needs a meter or battery).
     optional: bool = False
 
 
@@ -98,6 +98,16 @@ SENSORS = (
         attr_fn=lambda d: {"models": d.get("optimizer_models"), "inverters": d.get("inverters")},
     ),
     SolarEdgeSensorDescription(
+        key="credits_remaining",
+        translation_key="credits_remaining",
+        native_unit_of_measurement="credits",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.get("credits_remaining"),
+        attr_fn=lambda d: d.get("credits", {}),
+        optional=True,
+    ),
+    SolarEdgeSensorDescription(
         key="site_status",
         translation_key="site_status",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -141,7 +151,18 @@ async def async_setup_entry(
         unique_id = f"{coordinator.site_id}_{description.key}"
         return registry.async_get_entity_id(SENSOR_DOMAIN, DOMAIN, unique_id) is not None
 
-    async_add_entities(SolarEdgeCloudSensor(coordinator, d) for d in SENSORS if wanted(d))
+    pending = list(SENSORS)
+
+    @callback
+    def add_wanted() -> None:
+        """Add the sensors that have data; optional ones may follow later."""
+        if new := [d for d in pending if wanted(d)]:
+            for description in new:
+                pending.remove(description)
+            async_add_entities(SolarEdgeCloudSensor(coordinator, d) for d in new)
+
+    add_wanted()
+    entry.async_on_unload(coordinator.async_add_listener(add_wanted))
 
 
 class SolarEdgeCloudSensor(CoordinatorEntity[SolarEdgeCloudCoordinator], SensorEntity):

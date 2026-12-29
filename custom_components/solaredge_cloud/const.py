@@ -19,8 +19,9 @@ CONF_CLIENT_SECRET = "client_secret"
 CONF_TOKEN = "token"
 
 # The free tier gives ~2000 credits per month (≈ 65 per day) and 10 per minute;
-# every call costs one credit. The coordinator ticks every 5 minutes but only
-# calls an endpoint when its interval has passed: ~56 calls per day in total.
+# every call costs one credit, except the credit balance (free). The coordinator
+# ticks every 5 minutes but only calls an endpoint when its interval has passed:
+# ~56 paid calls per day.
 TICK_INTERVAL = timedelta(minutes=5)
 DAY_INTERVAL_SUN_UP = timedelta(minutes=30)
 DAY_INTERVAL_SUN_DOWN = timedelta(hours=3)
@@ -34,4 +35,6 @@ DETAILS_INTERVAL = timedelta(hours=24)
 ALERTS_INTERVAL = timedelta(hours=3)
 BENEFITS_INTERVAL = timedelta(hours=24)
 DEVICES_INTERVAL = timedelta(hours=24)
+# Free of charge: this call costs 0 credits.
+CREDITS_INTERVAL = timedelta(hours=1)
 ERROR_BACKOFF = timedelta(minutes=30)

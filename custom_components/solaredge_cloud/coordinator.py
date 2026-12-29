@@ -29,6 +29,7 @@ from .const import (
     CONF_CLIENT_SECRET,
     CONF_SITE_ID,
     CONF_TOKEN,
+    CREDITS_INTERVAL,
     DAY_FINAL_READ,
     DAY_INTERVAL_SUN_DOWN,
     DAY_INTERVAL_SUN_UP,
@@ -127,6 +128,7 @@ class SolarEdgeCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.raw.pop(key, None)
 
         if self._backoff_until and now < self._backoff_until:
+            await self._update_credits(now)
             return self._parse()
 
         day_interval = DAY_INTERVAL_SUN_UP if self._sun_up() else DAY_INTERVAL_SUN_DOWN
@@ -167,7 +169,24 @@ class SolarEdgeCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 err,
             )
 
+        await self._update_credits(now)
         return self._parse()
+
+    async def _update_credits(self, now: datetime) -> None:
+        """Read the account's credit balance. Never affects the other data.
+
+        SolarEdge keeps answering this call when the credits are used up, so it
+        also runs during a back-off.
+        """
+        if not self._due("credits", CREDITS_INTERVAL, now):
+            return
+        self._fetched_at["credits"] = now
+        try:
+            self.raw["credits"] = await self._get("/accounts/credits")
+        except SolarEdgeNotFoundError:
+            self.raw["credits"] = None
+        except (SolarEdgeError, UpdateFailed, TimeoutError) as err:
+            LOGGER.debug("Reading the credit balance failed: %s", err)
 
     # --- parsing ----------------------------------------------------------
 
@@ -192,8 +211,11 @@ class SolarEdgeCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             d for d in (devices if isinstance(devices, list) else _device_list(devices))
             if isinstance(d, dict)
         ]
-        inverters = [d for d in devices if d.get("type") == "INVERTER"]
-        optimizers = [d for d in devices if d.get("type") == "OPTIMIZER"]
+        # SolarEdge keeps listing removed and replaced devices, with active: false.
+        active = [d for d in devices if d.get("active") is not False]
+        inverters = [d for d in active if d.get("type") == "INVERTER"]
+        optimizers = [d for d in active if d.get("type") == "OPTIMIZER"]
+        credits = _mapping(raw.get("credits"))
         peak_kwp = site.get("peakPower")
 
         energy_today = _kwh(_find_number(production, "total"), production_unit)
@@ -256,6 +278,14 @@ class SolarEdgeCloudCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "optimizer_models": sorted(
                 {o.get("model") or o.get("partNumber") for o in optimizers} - {None}
             ),
+            "credits_remaining": credits.get("remaining"),
+            "credits": {
+                "used": credits.get("consumed"),
+                "allocated": credits.get("allocated"),
+                "plan": credits.get("tier"),
+                "renews_at": credits.get("cycleEnd"),
+                "projected_depletion": credits.get("projectedDepletionDate"),
+            },
             "site_status": site.get("activationStatus") or site.get("status"),
             "site_name": site.get("name"),
             "peak_power": peak_kwp,
